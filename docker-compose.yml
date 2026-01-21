@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: n8n:latest
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=UTC
+    volumes:
+      - n8n_storage:/home/node/.n8n
+    restart: unless-stopped
+    networks:
+      - n8n_network
+
+  # Optional: PostgreSQL database for better performance
+  postgres:
+    image: postgres:15-alpine
+    container_name: n8n_postgres
+    environment:
+      - POSTGRES_DB=n8n
+      - POSTGRES_USER=n8n
+      - POSTGRES_PASSWORD=n8n_password
+    volumes:
+      - postgres_storage:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - n8n_network
+
+volumes:
+  n8n_storage:
+  postgres_storage:
+
+networks:
+  n8n_network:
+    driver: bridge

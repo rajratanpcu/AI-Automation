@@ -1,0 +1,131 @@
+{
+    "name": "WhatsApp Chatbot (Twilio → Chatbot API → Reply)",
+    "nodes": [{
+            "parameters": {
+                "path": "whatsapp-chatbot",
+                "options": {
+                    "responseCode": 200,
+                    "responseMode": "onReceived",
+                    "responseData": "OK",
+                    "responseHeaders": {}
+                },
+                "httpMethod": "POST"
+            },
+            "id": "Webhook",
+            "name": "Incoming Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "functionCode": "// Parse Twilio WhatsApp form data\n// Input fields: From, Body, NumMedia, MediaUrl0...\nconst from = $json.From ? $json.From.replace('whatsapp:', '') : '';\nconst body = $json.Body || '';\nreturn [{ from, body }];"
+            },
+            "id": "ParseMessage",
+            "name": "Parse Message",
+            "type": "n8n-nodes-base.function",
+            "typeVersion": 1,
+            "position": [500, 300]
+        },
+        {
+            "parameters": {
+                "url": "http://host.docker.internal:5000/api/chat",
+                "options": {
+                    "responseFormat": "json",
+                    "allowUnauthorizedCerts": true
+                },
+                "jsonParameters": true,
+                "sendHeaders": false,
+                "queryParametersUi": {
+                    "parameter": []
+                },
+                "bodyParametersUi": {
+                    "parameter": [{
+                            "name": "user_id",
+                            "value": "={{$node[\"Parse Message\"].json.from}}"
+                        },
+                        {
+                            "name": "message",
+                            "value": "={{$node[\"Parse Message\"].json.body}}"
+                        }
+                    ]
+                }
+            },
+            "id": "ChatbotAPI",
+            "name": "Chatbot API",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [760, 300]
+        },
+        {
+            "parameters": {
+                "authentication": "twilioApi",
+                "from": "={{'whatsapp:' + $env.TWILIO_PHONE_NUMBER}}",
+                "to": "={{'whatsapp:' + $node[\"Parse Message\"].json.from}}",
+                "message": "={{$json.response}}",
+                "additionalFields": {
+                    "allowLongMessages": true
+                }
+            },
+            "id": "SendWhatsApp",
+            "name": "Send WhatsApp",
+            "type": "n8n-nodes-base.twilio",
+            "typeVersion": 2,
+            "position": [1020, 300]
+        },
+        {
+            "parameters": {
+                "options": {
+                    "responseCode": 200,
+                    "responseData": "OK"
+                }
+            },
+            "id": "Respond",
+            "name": "Respond 200",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1,
+            "position": [1280, 300]
+        }
+    ],
+    "connections": {
+        "Incoming Webhook": {
+            "main": [
+                [{
+                    "node": "Parse Message",
+                    "type": "main",
+                    "index": 0
+                }]
+            ]
+        },
+        "Parse Message": {
+            "main": [
+                [{
+                    "node": "Chatbot API",
+                    "type": "main",
+                    "index": 0
+                }]
+            ]
+        },
+        "Chatbot API": {
+            "main": [
+                [{
+                        "node": "Send WhatsApp",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "Respond 200",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    ],
+    "pinData": {},
+    "active": false,
+    "settings": {
+        "timezone": "UTC"
+    },
+    "version": 2
+}
